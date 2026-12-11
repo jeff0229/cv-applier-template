@@ -287,7 +287,9 @@ def main():
         else:
             print("WARNING: letter runs over one page at the tightest rung. Cut words.")
     else:
-        render()
+        # per-application overrides: a cv.css beside cv.md is appended after the base CSS
+        override = src.with_suffix(".css")
+        render(override.read_text(encoding="utf-8") if override.exists() else "")
 
     print("built %s and %s" % (out_html, out_pdf))
     print("now run: python3 scripts/verify.py %s" % out_pdf)

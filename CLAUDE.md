@@ -56,11 +56,14 @@ python3 scripts/verify.py applications/<dir>/cv.pdf
 python3 scripts/build.py applications/<dir>/letter.md --letter
 python3 scripts/verify.py applications/<dir>/letter.pdf
 python3 scripts/check_claims.py
+python3 scripts/check_against_library.py applications/<dir>/cv.md applications/<dir>/letter.md
 ```
 
 `build.py` renders markdown to HTML and PDF with wkhtmltopdf (A4, `--disable-smart-shrinking`), strips the tailoring blockquote and everything from `## Source notes` down, turns the email and LinkedIn text into live links from `data/profile.json`, and steps letter typography down until the letter fits one page.
 
-`verify.py` checks page count, live link annotations, text order with `pdftotext -layout`, page fill, source-note leakage and stale strings. Every check must pass before a document is called finished.
+`verify.py` checks page count, live link annotations, text order with `pdftotext -layout`, page fill, source-note leakage, stale strings and the retired claims in `check_claims.py`, then prints a FAIL count and exits non-zero on any failure. Every check must pass before a document is called finished.
+
+`check_against_library.py` compares every sentence of a tailored CV or letter with the library in `data/`. A sentence passes only if it is copied from the library, or near-identical with no new word or number. It exists because tailoring invites retyped lines and quietly changed figures, which `check_claims.py` cannot see. Run it before any upload.
 
 **Rendering lessons, measured on Windows with wkhtmltopdf 0.12.6:**
 - Calibri breaks the PDF text layer (pypdf and pdftotext read the contact line with spaces inside words, which is what an ATS parses). Arial, Carlito and DejaVu extract cleanly.

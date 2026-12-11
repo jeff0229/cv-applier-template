@@ -20,11 +20,16 @@ Requires: pypdf, pillow, poppler-utils (pdftotext, pdftoppm)
 import sys
 import glob
 import os
+import re
 import subprocess
 import tempfile
 
 from pypdf import PdfReader
 from PIL import Image
+
+# One list of retired claims, kept in check_claims.py, so a PDF cannot pass here with a
+# claim the drafts checker already bans.
+from check_claims import RETIRED
 
 STALE = [
     # Strings that must never reach a rendered PDF: wrong dates, retired claims, old wording.
@@ -36,6 +41,7 @@ STALE = [
 
 def main():
     path = sys.argv[1]
+    fails = 0
     reader = PdfReader(path)
     print("pages: %d" % len(reader.pages))
 
@@ -48,19 +54,29 @@ def main():
                 print("  link p%d: %s" % (i + 1, uri))
     if links == 0:
         print("  FAIL: no live links found. Email and LinkedIn must be clickable.")
+        fails += 1
 
     text = "".join(p.extract_text() or "" for p in reader.pages)
 
     for bad, label in [("\u2014", "em dash"), (";", "semicolon")]:
         if bad in text:
             print("  FAIL: %s in rendered text" % label)
+            fails += 1
 
     if "Source notes" in text:
         print("  FAIL: source notes leaked into the render")
+        fails += 1
 
+    flat = re.sub(r"\s+", " ", text)  # pdf text breaks lines mid-phrase
     for s in STALE:
-        if s in text:
+        if s in flat:
             print("  FAIL: stale string present: %s" % s)
+            fails += 1
+    low = flat.lower()
+    for s in RETIRED:
+        if s in low:
+            print("  FAIL: retired claim present: %s" % s)
+            fails += 1
 
     print("\nATS text order, first 14 lines:")
     out = subprocess.run(["pdftotext", "-layout", path, "-"],
@@ -84,6 +100,9 @@ def main():
                         break
             print("  %s %.1f%%" % (os.path.basename(f), 100 * last / h))
 
+    print("\n%d FAIL(s)" % fails)
+    return 1 if fails else 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
